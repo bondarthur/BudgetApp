@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,9 +52,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun HistoryScreen(vm: AppViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
-    val month by vm.month
-    val expenses by vm.expenses
-    val categories by vm.categories
+    val month by vm.month.collectAsState()
+    val expenses by vm.expenses.collectAsState()
+    val categories by vm.categories.collectAsState()
     var search by remember { mutableStateOf("") }
     var menuExp by remember { mutableStateOf<Expense?>(null) }
     var editExp by remember { mutableStateOf<Expense?>(null) }
@@ -184,6 +185,7 @@ fun HistoryScreen(vm: AppViewModel, onBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun EditExpenseDialog(
     expense: Expense,

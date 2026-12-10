@@ -32,6 +32,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -126,7 +127,7 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onHistory: () -> Unit, onSet
 
 @Composable
 fun MonthHeader(vm: AppViewModel, trailing: @Composable () -> Unit = {}) {
-    val month by vm.month
+    val month by vm.month.collectAsState()
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { vm.setMonth(month.minusMonths(1)) }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month", tint = Ink)
@@ -146,9 +147,9 @@ fun MonthHeader(vm: AppViewModel, trailing: @Composable () -> Unit = {}) {
 
 @Composable
 fun SpendContent(vm: AppViewModel, onEditBudget: (Category) -> Unit) {
-    val categories by vm.categories
-    val spent by vm.monthSpentByCat
-    val review by vm.review
+    val categories by vm.categories.collectAsState()
+    val spent by vm.monthSpentByCat.collectAsState()
+    val review by vm.review.collectAsState()
 
     review?.let { r ->
         Card(
@@ -241,10 +242,10 @@ fun BudgetDialog(cat: Category, spent: Double, onDismiss: () -> Unit, onSave: (D
 
 @Composable
 fun SavingsContent(vm: AppViewModel) {
-    val pots by vm.pots
-    val potTotals by vm.potTotals
-    val deposits by vm.depositsMonth
-    val recurring by vm.recurring
+    val pots by vm.pots.collectAsState()
+    val potTotals by vm.potTotals.collectAsState()
+    val deposits by vm.depositsMonth.collectAsState()
+    val recurring by vm.recurring.collectAsState()
     var newPot by remember { mutableStateOf(false) }
     var depositPot by remember { mutableStateOf<Pot?>(null) }
     var recPot by remember { mutableStateOf<Pot?>(null) }

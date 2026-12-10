@@ -120,7 +120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             (prevTotal > 0 || topName != null)
         _review.value = if (show) ReviewInfo(prev, prevTotal, topName, topPct) else null
 
-        WidgetUpdater.update(getApplication(), spent.values.sum())
+        WidgetUpdater.update(getApplication(), com.bondarthur.budgetapp.ui.moneyShort(spent.values.sum()))
     }
 
     fun setMonth(ym: YearMonth) {

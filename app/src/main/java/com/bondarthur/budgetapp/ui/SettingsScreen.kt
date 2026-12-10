@@ -28,6 +28,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,10 +53,10 @@ import java.util.Locale
 fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val categories by vm.categories
-    val spent by vm.monthSpentByCat
-    val recurring by vm.recurring
-    val pots by vm.pots
+    val categories by vm.categories.collectAsState()
+    val spent by vm.monthSpentByCat.collectAsState()
+    val recurring by vm.recurring.collectAsState()
+    val pots by vm.pots.collectAsState()
     var pendingDelete by remember { mutableStateOf<com.bondarthur.budgetapp.data.Recurring?>(null) }
 
     Column(

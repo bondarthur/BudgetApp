@@ -33,6 +33,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,8 +60,8 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun AddScreen(vm: AppViewModel, onDone: () -> Unit) {
     val context = LocalContext.current
-    val categories by vm.categories
-    val recent by vm.recentCats
+    val categories by vm.categories.collectAsState()
+    val recent by vm.recentCats.collectAsState()
 
     var amount by remember { mutableStateOf("") }
     var catId by remember { mutableStateOf<Long?>(null) }
