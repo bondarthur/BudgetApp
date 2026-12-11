@@ -269,7 +269,7 @@ fun BudgetDialog(
     spent: Double,
     onDismiss: () -> Unit,
     onSave: (Double?) -> Unit,
-    onDelete: () -> Unit
+    onDelete: (() -> Unit)? = null
 ) {
     var hasBudget by remember { mutableStateOf(cat.budget != null) }
     var budgetText by remember {
@@ -308,7 +308,9 @@ fun BudgetDialog(
         },
         dismissButton = {
             Row {
-                TextButton(onClick = onDelete) { Text("Delete", color = OverRed) }
+                if (onDelete != null) {
+                    TextButton(onClick = { onDelete() }) { Text("Delete", color = OverRed) }
+                }
                 TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         }
