@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bondarthur.budgetapp.data.Repo
+import com.bondarthur.budgetapp.ui.AddSavingScreen
 import com.bondarthur.budgetapp.ui.AddScreen
 import com.bondarthur.budgetapp.ui.BudgetTheme
 import com.bondarthur.budgetapp.ui.HistoryScreen
@@ -47,13 +48,16 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
 
     when (screen) {
         "add" -> AddScreen(vm = vm, onDone = { screen = "home" })
+        "addSaving" -> AddSavingScreen(vm = vm, onDone = { screen = "home" })
         "home" -> HomeScreen(
             vm = vm,
-            onAdd = { push("add") },
-            onHistory = { push("history") },
+            onAddSpending = { push("add") },
+            onAddSaving = { push("addSaving") },
+            onHistory = { tab -> push(if (tab == 1) "historySaving" else "history") },
             onSettings = { push("settings") }
         )
         "history" -> HistoryScreen(vm = vm, onBack = { pop() })
+        "historySaving" -> HistoryScreen(vm = vm, onBack = { pop() }, mode = "savings")
         "settings" -> SettingsScreen(vm = vm, onBack = { pop() })
     }
 }

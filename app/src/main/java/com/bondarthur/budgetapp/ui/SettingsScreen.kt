@@ -223,7 +223,10 @@ fun NewRecurringSpendingDialog(
         title = { Text("New recurring spending") },
         text = {
             Column {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                ) {
                     categories.forEach { c ->
                         CategoryChip(c, selected = selectedCat == c.id, big = false) { selectedCat = c.id }
                     }

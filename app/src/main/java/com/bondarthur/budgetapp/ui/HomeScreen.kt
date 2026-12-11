@@ -58,19 +58,29 @@ import com.bondarthur.budgetapp.data.Pot
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onHistory: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(
+    vm: AppViewModel,
+    onAddSpending: () -> Unit,
+    onAddSaving: () -> Unit,
+    onHistory: (Int) -> Unit,
+    onSettings: () -> Unit
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var budgetCat by remember { mutableStateOf<Category?>(null) }
+    var goalPot by remember { mutableStateOf<Pot?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            if (tab == 0) {
-                ExtendedFloatingActionButton(
-                    onClick = onAdd,
-                    containerColor = Accent,
-                    contentColor = Color.White
-                ) { Text("+  Add spending", fontWeight = FontWeight.SemiBold) }
+            ExtendedFloatingActionButton(
+                onClick = if (tab == 0) onAddSpending else onAddSaving,
+                containerColor = Accent,
+                contentColor = Color.White
+            ) {
+                Text(
+                    if (tab == 0) "+  Add spending" else "+  Add saving",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         },
         bottomBar = {
@@ -98,7 +108,7 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onHistory: () -> Unit, onSet
                 .padding(horizontal = 20.dp)
         ) {
             MonthHeader(vm = vm, trailing = {
-                TextButton(onClick = onHistory) { Text("History", color = Ink) }
+                TextButton(onClick = { onHistory(tab) }) { Text("History", color = Ink) }
                 IconButton(onClick = onSettings) {
                     Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Ink)
                 }
@@ -107,7 +117,7 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onHistory: () -> Unit, onSet
             if (tab == 0) {
                 SpendContent(vm, onEditBudget = { budgetCat = it })
             } else {
-                SavingsContent(vm)
+                SavingsContent(vm, onEditGoal = { goalPot = it })
             }
             Spacer(Modifier.height(84.dp))
         }
@@ -122,6 +132,24 @@ fun HomeScreen(vm: AppViewModel, onAdd: () -> Unit, onHistory: () -> Unit, onSet
             onSave = { b ->
                 vm.setBudget(cat.id, b)
                 budgetCat = null
+            }
+        )
+    }
+
+    goalPot?.let { pot ->
+        SavingsGoalDialog(
+            pot = pot,
+            saved = vm.monthDepositsByPot.value[pot.id] ?: 0.0,
+            recurring = vm.recurring.value.filter { it.kind == "saving" && it.refId == pot.id && it.active },
+            onDismiss = { goalPot = null },
+            onSave = { goal, recAmount, recDay ->
+                vm.setGoal(pot.id, goal)
+                vm.recurring.value.filter { it.kind == "saving" && it.refId == pot.id && it.active }
+                    .forEach { vm.deleteRecurring(it.id) }
+                if (recAmount != null && recAmount > 0) {
+                    vm.addRecurring("saving", pot.id, recAmount, recDay, pot.name)
+                }
+                goalPot = null
             }
         )
     }
@@ -255,112 +283,142 @@ fun BudgetDialog(cat: Category, spent: Double, onDismiss: () -> Unit, onSave: (D
 }
 
 @Composable
-fun SavingsContent(vm: AppViewModel) {
+fun SavingsContent(vm: AppViewModel, onEditGoal: (Pot) -> Unit) {
     val pots by vm.pots.collectAsState()
+    val savedByPot by vm.monthDepositsByPot.collectAsState()
     val potTotals by vm.potTotals.collectAsState()
-    val deposits by vm.depositsMonth.collectAsState()
     val recurring by vm.recurring.collectAsState()
     var newPot by remember { mutableStateOf(false) }
-    var depositPot by remember { mutableStateOf<Pot?>(null) }
-    var recPot by remember { mutableStateOf<Pot?>(null) }
-    var recAmount by remember { mutableStateOf("") }
-    var recDay by remember { mutableStateOf("1") }
 
-    Spacer(Modifier.height(6.dp))
-    Text("Savings", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-    Text("Pots you feed deliberately.", fontSize = 13.sp, color = Muted)
-    Spacer(Modifier.height(14.dp))
+    val slices = pots.mapNotNull { p ->
+        val s = savedByPot[p.id] ?: 0.0
+        if (s > 0) Slice(catColor(p.colorIndex), s) else null
+    }
+    val total = savedByPot.values.sum()
 
-    if (pots.isEmpty()) {
-        Text(
-            "No pots yet. Create one — a trip, an emergency fund, a new bike.",
-            color = Muted, fontSize = 14.sp
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        DonutChart(slices, total, label = "saved", modifier = Modifier.padding(vertical = 10.dp))
+    }
+
+    Text("Pots", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    pots.forEach { p ->
+        val rec = recurring.filter { it.kind == "saving" && it.refId == p.id && it.active }
+        PotRow(
+            name = p.name,
+            colorIndex = p.colorIndex,
+            saved = savedByPot[p.id] ?: 0.0,
+            goal = p.goal,
+            total = potTotals[p.id] ?: 0.0,
+            recurringNote = rec.firstOrNull()?.let {
+                "\u23f3 " + moneyShort(it.amount) + "/mo on the " + it.day + ordinalSuffix(it.day)
+            },
+            onClick = { onEditGoal(p) }
         )
     }
-    pots.forEach { pot ->
-        val monthSum = deposits.filter { it.potId == pot.id }.sumOf { it.amount }
-        val total = potTotals[pot.id] ?: 0.0
-        val rec = recurring.filter { it.kind == "saving" && it.refId == pot.id && it.active }
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp)
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(14.dp).clip(CircleShape).background(catColor(pot.colorIndex)))
-                    Spacer(Modifier.width(10.dp))
-                    Text(pot.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Text(moneyShort(total), fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("This month: " + moneyShort(monthSum), fontSize = 13.sp, color = Muted)
-                rec.forEach { r ->
-                    Text(
-                        "⟳ " + moneyShort(r.amount) + " on the " + r.day + ordinalSuffix(r.day) + " of each month",
-                        fontSize = 13.sp, color = Accent
-                    )
-                }
-                Row {
-                    TextButton(onClick = { depositPot = pot }) { Text("Deposit", color = Accent) }
-                    TextButton(onClick = { recPot = pot; recAmount = ""; recDay = "1" }) {
-                        Text("Recurring", color = Muted)
-                    }
-                }
-            }
-        }
+    if (pots.isEmpty()) {
+        Text("No pots yet \u2014 add a saving to start.", color = Muted, fontSize = 14.sp)
     }
 
     TextButton(onClick = { newPot = true }) { Text("+ New pot", color = Accent) }
 
     if (newPot) {
-        NewPotDialog(onDismiss = { newPot = false }, onCreate = { name, color ->
-            vm.addPot(name, color) { newPot = false }
+        NewPotDialog(onDismiss = { newPot = false }, onCreate = { name, color, goal ->
+            vm.addPot(name, color, goal) { newPot = false }
         })
     }
-    depositPot?.let { pot ->
-        AmountEntryDialog(
-            title = "Deposit to " + pot.name,
-            onDismiss = { depositPot = null },
-            onSave = { amt -> vm.addDeposit(pot.id, amt, System.currentTimeMillis()) }
+}
+
+@Composable
+fun SavingsGoalDialog(
+    pot: Pot,
+    saved: Double,
+    recurring: List<com.bondarthur.budgetapp.data.Recurring>,
+    onDismiss: () -> Unit,
+    onSave: (Double?, Double?, Int) -> Unit
+) {
+    val existing = recurring.firstOrNull()
+    var hasGoal by remember { mutableStateOf(pot.goal != null) }
+    var goalText by remember {
+        mutableStateOf(
+            (pot.goal ?: 200.0).let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }
         )
     }
-    recPot?.let { pot ->
-        AlertDialog(
-            onDismissRequest = { recPot = null },
-            title = { Text("Recurring saving — " + pot.name) },
-            text = {
-                Column {
-                    Text("Added automatically, no confirmation needed.", fontSize = 13.sp, color = Muted)
-                    Spacer(Modifier.height(10.dp))
-                    androidx.compose.material3.OutlinedTextField(
-                        value = recAmount,
-                        onValueChange = { recAmount = it },
-                        label = { Text("Amount ($)") }
-                    )
-                    androidx.compose.material3.OutlinedTextField(
-                        value = recDay,
-                        onValueChange = { recDay = it.filter { ch -> ch.isDigit() }.take(2) },
-                        label = { Text("Day of month (1-31)") }
+    var hasRec by remember { mutableStateOf(existing != null) }
+    var recAmount by remember {
+        mutableStateOf(
+            existing?.let { if (it.amount % 1.0 == 0.0) it.amount.toLong().toString() else it.amount.toString() } ?: ""
+        )
+    }
+    var recDay by remember { mutableStateOf(existing?.day?.toString() ?: "1") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pot.name) },
+        text = {
+            Column {
+                Text("Saved this month: " + money(saved), fontSize = 14.sp, color = Muted)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = hasGoal, onCheckedChange = { hasGoal = it })
+                    Text("Monthly saving goal")
+                }
+                if (hasGoal) {
+                    Row {
+                        listOf(50, 100, 200, 300, 500).forEach { v ->
+                            TextButton(onClick = { goalText = v.toString() }) {
+                                Text(
+                                    "$" + v,
+                                    color = if (goalText == v.toString()) Accent else Muted
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = goalText,
+                        onValueChange = { goalText = it.filter { ch -> ch.isDigit() }.take(7) },
+                        label = { Text("Monthly goal ($)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val amt = recAmount.toDoubleOrNull() ?: 0.0
-                        val day = (recDay.toIntOrNull() ?: 1).coerceIn(1, 31)
-                        if (amt > 0) vm.addRecurring("saving", pot.id, amt, day, pot.name)
-                        recPot = null
-                    },
-                    enabled = (recAmount.toDoubleOrNull() ?: 0.0) > 0
-                ) { Text("Save", color = Accent) }
-            },
-            dismissButton = { TextButton(onClick = { recPot = null }) { Text("Cancel") } }
-        )
-    }
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = hasRec, onCheckedChange = { hasRec = it })
+                    Text("Recurring deposit")
+                }
+                if (hasRec) {
+                    OutlinedTextField(
+                        value = recAmount,
+                        onValueChange = { recAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(9) },
+                        label = { Text("Amount ($)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = recDay,
+                        onValueChange = { recDay = it.filter { ch -> ch.isDigit() }.take(2) },
+                        label = { Text("Day of month (1-31)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "Added automatically, no confirmation needed.",
+                        fontSize = 12.sp, color = Muted
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val goal = if (hasGoal) goalText.toDoubleOrNull() else null
+                val rec = if (hasRec) recAmount.toDoubleOrNull() else null
+                val day = (recDay.toIntOrNull() ?: 1).coerceIn(1, 31)
+                onSave(goal, rec, day)
+            }) { Text("Save", color = Accent) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 fun ordinalSuffix(day: Int): String {
@@ -371,9 +429,11 @@ fun ordinalSuffix(day: Int): String {
 }
 
 @Composable
-fun NewPotDialog(onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) {
+fun NewPotDialog(onDismiss: () -> Unit, onCreate: (String, Int, Double?) -> Unit) {
     var name by remember { mutableStateOf("") }
     var colorIdx by remember { mutableStateOf(1) }
+    var hasGoal by remember { mutableStateOf(false) }
+    var goalText by remember { mutableStateOf("200") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("New pot") },
@@ -388,11 +448,43 @@ fun NewPotDialog(onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text("Color", fontSize = 13.sp, color = Muted)
                 ColorSwatchRow(selected = colorIdx, onSelect = { colorIdx = it })
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = hasGoal, onCheckedChange = { hasGoal = it })
+                    Text("Monthly saving goal")
+                }
+                if (hasGoal) {
+                    Row {
+                        listOf(50, 100, 200, 300, 500).forEach { v ->
+                            TextButton(onClick = { goalText = v.toString() }) {
+                                Text(
+                                    "$" + v,
+                                    color = if (goalText == v.toString()) Accent else Muted
+                                )
+                            }
+                        }
+                    }
+                    androidx.compose.material3.OutlinedTextField(
+                        value = goalText,
+                        onValueChange = { goalText = it.filter { ch -> ch.isDigit() }.take(7) },
+                        label = { Text("Monthly goal ($)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { if (name.isNotBlank()) onCreate(name.trim(), colorIdx) },
+                onClick = {
+                    if (name.isNotBlank()) {
+                        onCreate(
+                            name.trim(),
+                            colorIdx,
+                            if (hasGoal) goalText.toDoubleOrNull() else null
+                        )
+                    }
+                },
                 enabled = name.isNotBlank()
             ) { Text("Create", color = Accent) }
         },

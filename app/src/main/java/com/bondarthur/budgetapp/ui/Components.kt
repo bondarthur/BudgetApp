@@ -44,7 +44,7 @@ import androidx.compose.ui.window.Dialog
 data class Slice(val color: Color, val value: Double)
 
 @Composable
-fun DonutChart(slices: List<Slice>, total: Double, modifier: Modifier = Modifier) {
+fun DonutChart(slices: List<Slice>, total: Double, modifier: Modifier = Modifier, label: String = "spent") {
     Box(modifier = modifier.size(240.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = 30.dp.toPx()
@@ -78,7 +78,7 @@ fun DonutChart(slices: List<Slice>, total: Double, modifier: Modifier = Modifier
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(moneyShort(total), fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text("spent", fontSize = 13.sp, color = Muted)
+            Text(label, fontSize = 13.sp, color = Muted)
         }
     }
 }
@@ -99,6 +99,75 @@ fun BudgetBar(ratio: Float, color: Color, modifier: Modifier = Modifier) {
                 .clip(RoundedCornerShape(4.dp))
                 .background(color)
         )
+    }
+}
+
+@Composable
+fun Chip(
+    label: String,
+    colorIndex: Int,
+    selected: Boolean,
+    big: Boolean,
+    onClick: () -> Unit
+) {
+    val base = catColor(colorIndex)
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (selected) base else base.copy(alpha = 0.22f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (big) 22.dp else 16.dp, vertical = if (big) 14.dp else 10.dp)
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.White else Ink,
+            fontSize = if (big) 16.sp else 15.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
+fun PotRow(
+    name: String,
+    colorIndex: Int,
+    saved: Double,
+    goal: Double?,
+    total: Double,
+    recurringNote: String?,
+    onClick: () -> Unit
+) {
+    val base = catColor(colorIndex)
+    val bar = statusColor(base, goal, saved)
+    val ratio = if (goal != null && goal > 0) (saved / goal).toFloat() else 0f
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(12.dp).clip(CircleShape).background(base))
+            Spacer(Modifier.width(10.dp))
+            Text(name, modifier = Modifier.weight(1f), fontSize = 16.sp)
+            Text(
+                if (goal != null && goal > 0) moneyShort(saved) + " / " + moneyShort(goal)
+                else moneyShort(saved),
+                fontSize = 14.sp, color = Muted
+            )
+        }
+        Spacer(Modifier.height(7.dp))
+        BudgetBar(ratio, bar)
+        if (total > 0.0 || recurringNote != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                listOfNotNull(
+                    if (total > 0.0) "Total " + moneyShort(total) else null,
+                    recurringNote
+                ).joinToString("  \u00b7  "),
+                fontSize = 12.sp, color = Muted
+            )
+        }
     }
 }
 

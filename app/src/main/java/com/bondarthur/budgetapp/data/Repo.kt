@@ -170,24 +170,50 @@ object Repo {
     fun pots(): List<Pot> {
         val out = mutableListOf<Pot>()
         db.readableDatabase.rawQuery(
-            "SELECT id, name, color_index, created FROM pots ORDER BY id", null
-        ).use { c -> while (c.moveToNext()) out.add(Pot(c.getLong(0), c.getString(1), c.getInt(2), c.getLong(3))) }
+            "SELECT id, name, color_index, goal, created FROM pots ORDER BY id", null
+        ).use { c ->
+            while (c.moveToNext()) out.add(
+                Pot(
+                    c.getLong(0), c.getString(1), c.getInt(2),
+                    if (c.isNull(3)) null else c.getDouble(3), c.getLong(4)
+                )
+            )
+        }
         return out
     }
 
-    fun addPot(name: String, colorIndex: Int): Long {
+    fun addPot(name: String, colorIndex: Int, goal: Double? = null): Long {
         val cv = ContentValues().apply {
-            put("name", name); put("color_index", colorIndex); put("created", System.currentTimeMillis())
+            put("name", name); put("color_index", colorIndex)
+            if (goal != null) put("goal", goal)
+            put("created", System.currentTimeMillis())
         }
         val id = db.writableDatabase.insert("pots", null, cv)
         bump()
         return id
     }
 
+    fun setGoal(potId: Long, goal: Double?) {
+        val cv = ContentValues()
+        if (goal == null) cv.putNull("goal") else cv.put("goal", goal)
+        db.writableDatabase.update("pots", cv, "id=?", arrayOf(potId.toString()))
+        bump()
+    }
+
+    fun recentPotIds(days: Int, limit: Int): List<Long> {
+        val from = System.currentTimeMillis() - days.toLong() * 24L * 3600_000L
+        val out = mutableListOf<Long>()
+        db.readableDatabase.rawQuery(
+            "SELECT pot_id, COUNT(*) n FROM deposits WHERE ts>=? GROUP BY pot_id ORDER BY n DESC LIMIT ?",
+            arrayOf(from.toString(), limit.toString())
+        ).use { c -> while (c.moveToNext()) out.add(c.getLong(0)) }
+        return out
+    }
+
     fun depositsBetween(fromTs: Long, toTs: Long): List<Deposit> {
         val out = mutableListOf<Deposit>()
         db.readableDatabase.rawQuery(
-            "SELECT id, pot_id, amount, ts, recurring_id FROM deposits WHERE ts>=? AND ts<? ORDER BY ts DESC",
+            "SELECT id, pot_id, amount, ts, note, recurring_id FROM deposits WHERE ts>=? AND ts<? ORDER BY ts DESC",
             arrayOf(fromTs.toString(), toTs.toString())
         ).use { c -> while (c.moveToNext()) out.add(depFrom(c)) }
         return out
@@ -196,24 +222,38 @@ object Repo {
     fun depositsAll(): List<Deposit> {
         val out = mutableListOf<Deposit>()
         db.readableDatabase.rawQuery(
-            "SELECT id, pot_id, amount, ts, recurring_id FROM deposits ORDER BY ts DESC", null
+            "SELECT id, pot_id, amount, ts, note, recurring_id FROM deposits ORDER BY ts DESC", null
         ).use { c -> while (c.moveToNext()) out.add(depFrom(c)) }
         return out
     }
 
     private fun depFrom(c: Cursor) = Deposit(
         id = c.getLong(0), potId = c.getLong(1), amount = c.getDouble(2),
-        ts = c.getLong(3), recurringId = if (c.isNull(4)) null else c.getLong(4)
+        ts = c.getLong(3), note = c.getString(4), recurringId = if (c.isNull(5)) null else c.getLong(5)
     )
 
-    fun addDeposit(potId: Long, amount: Double, ts: Long, recurringId: Long? = null): Long {
+    fun addDeposit(potId: Long, amount: Double, ts: Long, note: String = "", recurringId: Long? = null): Long {
         val cv = ContentValues().apply {
-            put("pot_id", potId); put("amount", amount); put("ts", ts)
+            put("pot_id", potId); put("amount", amount); put("ts", ts); put("note", note)
             if (recurringId != null) put("recurring_id", recurringId)
         }
         val id = db.writableDatabase.insert("deposits", null, cv)
         bump()
         return id
+    }
+
+    fun updateDeposit(dep: Deposit) {
+        val cv = ContentValues().apply {
+            put("pot_id", dep.potId); put("amount", dep.amount)
+            put("ts", dep.ts); put("note", dep.note)
+        }
+        db.writableDatabase.update("deposits", cv, "id=?", arrayOf(dep.id.toString()))
+        bump()
+    }
+
+    fun deleteDeposit(id: Long) {
+        db.writableDatabase.delete("deposits", "id=?", arrayOf(id.toString()))
+        bump()
     }
 
     fun monthBounds(year: Int, month1to12: Int): Pair<Long, Long> {

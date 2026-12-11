@@ -39,6 +39,7 @@ data class Pot(
     val id: Long,
     val name: String,
     val colorIndex: Int,
+    val goal: Double?,
     val createdAt: Long
 )
 
@@ -47,10 +48,11 @@ data class Deposit(
     val potId: Long,
     val amount: Double,
     val ts: Long,
+    val note: String,
     val recurringId: Long?
 )
 
-class Db(context: Context) : SQLiteOpenHelper(context, "budget.db", null, 1) {
+class Db(context: Context) : SQLiteOpenHelper(context, "budget.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -68,11 +70,11 @@ class Db(context: Context) : SQLiteOpenHelper(context, "budget.db", null, 1) {
         )
         db.execSQL(
             "CREATE TABLE pots(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, " +
-                "color_index INTEGER NOT NULL, created INTEGER NOT NULL)"
+                "color_index INTEGER NOT NULL, goal REAL, created INTEGER NOT NULL)"
         )
         db.execSQL(
             "CREATE TABLE deposits(id INTEGER PRIMARY KEY AUTOINCREMENT, pot_id INTEGER NOT NULL, " +
-                "amount REAL NOT NULL, ts INTEGER NOT NULL, recurring_id INTEGER)"
+                "amount REAL NOT NULL, ts INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', recurring_id INTEGER)"
         )
         seed(db, "Food & Nightlife", 0)
         seed(db, "Bills", 5)
@@ -88,5 +90,10 @@ class Db(context: Context) : SQLiteOpenHelper(context, "budget.db", null, 1) {
         db.insert("categories", null, cv)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE pots ADD COLUMN goal REAL")
+            db.execSQL("ALTER TABLE deposits ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+        }
+    }
 }

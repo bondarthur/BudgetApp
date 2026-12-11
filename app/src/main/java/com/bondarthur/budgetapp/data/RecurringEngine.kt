@@ -33,7 +33,7 @@ object RecurringEngine {
                 }
                 if (t.endDate != null && ts > t.endDate) break@loop
                 if (t.kind == "expense") Repo.addExpense(t.refId, t.amount, ts, t.note, t.id)
-                else Repo.addDeposit(t.refId, t.amount, ts, t.id)
+                else Repo.addDeposit(t.refId, t.amount, ts, t.note, t.id)
                 m++
                 if (m > 11) { m = 0; y++ }
             }

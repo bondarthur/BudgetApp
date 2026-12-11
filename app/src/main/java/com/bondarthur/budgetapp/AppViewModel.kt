@@ -53,6 +53,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _depositsMonth = MutableStateFlow<List<Deposit>>(emptyList())
     val depositsMonth: StateFlow<List<Deposit>> = _depositsMonth
 
+    private val _monthDepositsByPot = MutableStateFlow<Map<Long, Double>>(emptyMap())
+    val monthDepositsByPot: StateFlow<Map<Long, Double>> = _monthDepositsByPot
+
+    private val _recentPots = MutableStateFlow<List<Pot>>(emptyList())
+    val recentPots: StateFlow<List<Pot>> = _recentPots
+
     private val _potTotals = MutableStateFlow<Map<Long, Double>>(emptyMap())
     val potTotals: StateFlow<Map<Long, Double>> = _potTotals
 
@@ -90,7 +96,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val allDeps = Repo.depositsAll()
         _potTotals.value = allDeps.groupBy { it.potId }
             .mapValues { (_, v) -> v.sumOf { it.amount } }
-        _depositsMonth.value = allDeps.filter { it.ts >= from && it.ts < to }
+        val monthDeps = allDeps.filter { it.ts >= from && it.ts < to }
+        _depositsMonth.value = monthDeps
+        val savedByPot = mutableMapOf<Long, Double>()
+        monthDeps.forEach { savedByPot[it.potId] = (savedByPot[it.potId] ?: 0.0) + it.amount }
+        _monthDepositsByPot.value = savedByPot
+        val recentPotIds = Repo.recentPotIds(60, 3)
+        _recentPots.value = recentPotIds.mapNotNull { id -> _pots.value.find { it.id == id } }
 
         _recurring.value = Repo.recurring()
 
@@ -168,17 +180,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun addPot(name: String, colorIndex: Int, onDone: () -> Unit) {
+    fun addPot(name: String, colorIndex: Int, goal: Double?, onDone: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            Repo.addPot(name, colorIndex)
+            Repo.addPot(name, colorIndex, goal)
             loadData()
             withContext(Dispatchers.Main) { onDone() }
         }
     }
 
-    fun addDeposit(potId: Long, amount: Double, ts: Long) {
+    fun setGoal(potId: Long, goal: Double?) {
         viewModelScope.launch(Dispatchers.IO) {
-            Repo.addDeposit(potId, amount, ts)
+            Repo.setGoal(potId, goal)
+            loadData()
+        }
+    }
+
+    fun addDeposit(potId: Long, amount: Double, ts: Long, note: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            Repo.addDeposit(potId, amount, ts, note)
+            loadData()
+        }
+    }
+
+    fun updateDeposit(dep: Deposit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            Repo.updateDeposit(dep)
+            loadData()
+        }
+    }
+
+    fun deleteDeposit(id: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            Repo.deleteDeposit(id)
             loadData()
         }
     }

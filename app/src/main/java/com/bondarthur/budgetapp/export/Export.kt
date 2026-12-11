@@ -150,14 +150,20 @@ object Export {
             val sheet = Xlsx.Sheet("Savings")
             sheet.addRow(listOf(Xlsx.Cell.head("Savings")))
             sheet.addRow(emptyList())
-            sheet.addRow(listOf(Xlsx.Cell.head("Date"), Xlsx.Cell.head("Pot"), Xlsx.Cell.head("Amount"), Xlsx.Cell.head("Type")))
+            sheet.addRow(
+                listOf(
+                    Xlsx.Cell.head("Date"), Xlsx.Cell.head("Pot"), Xlsx.Cell.head("Amount"),
+                    Xlsx.Cell.head("Type"), Xlsx.Cell.head("Note")
+                )
+            )
             deposits.sortedBy { it.ts }.forEach { d ->
                 sheet.addRow(
                     listOf(
                         Xlsx.Cell.txt(tsToDate(d.ts)),
                         Xlsx.Cell.txt(potName(pots, d)),
                         Xlsx.Cell.moneyCell(d.amount),
-                        Xlsx.Cell.txt(if (d.recurringId != null) "recurring" else "manual")
+                        Xlsx.Cell.txt(if (d.recurringId != null) "recurring" else "manual"),
+                        Xlsx.Cell.txt(d.note)
                     )
                 )
             }
