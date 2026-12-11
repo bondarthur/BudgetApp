@@ -65,6 +65,21 @@ object Repo {
         bump()
     }
 
+    fun expenseCountForCategory(catId: Long): Int {
+        db.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM expenses WHERE category_id=?", arrayOf(catId.toString())
+        ).use { c -> if (c.moveToFirst()) return c.getInt(0) }
+        return 0
+    }
+
+    fun deleteCategory(catId: Long) {
+        val d = db.writableDatabase
+        d.delete("expenses", "category_id=?", arrayOf(catId.toString()))
+        d.delete("recurring", "kind='expense' AND ref_id=?", arrayOf(catId.toString()))
+        d.delete("categories", "id=?", arrayOf(catId.toString()))
+        bump()
+    }
+
     // ---------- Expenses ----------
 
     fun expensesBetween(fromTs: Long, toTs: Long): List<Expense> {
@@ -197,6 +212,21 @@ object Repo {
         val cv = ContentValues()
         if (goal == null) cv.putNull("goal") else cv.put("goal", goal)
         db.writableDatabase.update("pots", cv, "id=?", arrayOf(potId.toString()))
+        bump()
+    }
+
+    fun depositCountForPot(potId: Long): Int {
+        db.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM deposits WHERE pot_id=?", arrayOf(potId.toString())
+        ).use { c -> if (c.moveToFirst()) return c.getInt(0) }
+        return 0
+    }
+
+    fun deletePot(potId: Long) {
+        val d = db.writableDatabase
+        d.delete("deposits", "pot_id=?", arrayOf(potId.toString()))
+        d.delete("recurring", "kind='saving' AND ref_id=?", arrayOf(potId.toString()))
+        d.delete("pots", "id=?", arrayOf(potId.toString()))
         bump()
     }
 

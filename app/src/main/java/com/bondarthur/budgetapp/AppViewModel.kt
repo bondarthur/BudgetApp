@@ -195,6 +195,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun deleteCategory(catId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            Repo.deleteCategory(catId)
+            loadData()
+        }
+    }
+
+    fun deletePot(potId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            Repo.deletePot(potId)
+            loadData()
+        }
+    }
+
+    fun expenseCountForCategory(catId: Long): Int = Repo.expenseCountForCategory(catId)
+
+    fun depositCountForPot(potId: Long): Int = Repo.depositCountForPot(potId)
+
     fun addDeposit(potId: Long, amount: Double, ts: Long, note: String) {
         viewModelScope.launch(Dispatchers.IO) {
             Repo.addDeposit(potId, amount, ts, note)

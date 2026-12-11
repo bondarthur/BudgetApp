@@ -1,12 +1,15 @@
 package com.bondarthur.budgetapp.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -99,6 +102,38 @@ fun BudgetBar(ratio: Float, color: Color, modifier: Modifier = Modifier) {
                 .clip(RoundedCornerShape(4.dp))
                 .background(color)
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun QuickAmountChips(selected: String, onSelect: (Int) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        listOf(50, 100, 200, 300, 500).forEach { v ->
+            val sel = selected == v.toString()
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (sel) Accent else MaterialTheme.colorScheme.surfaceVariant)
+                    .border(
+                        width = 1.dp,
+                        color = if (sel) Accent else Hairline,
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onSelect(v) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    "$" + v,
+                    color = if (sel) Color.White else Ink,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
     }
 }
 

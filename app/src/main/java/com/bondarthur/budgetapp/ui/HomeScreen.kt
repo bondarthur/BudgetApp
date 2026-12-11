@@ -68,6 +68,8 @@ fun HomeScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var budgetCat by remember { mutableStateOf<Category?>(null) }
     var goalPot by remember { mutableStateOf<Pot?>(null) }
+    var pendingDeleteCat by remember { mutableStateOf<Category?>(null) }
+    var pendingDeletePot by remember { mutableStateOf<Pot?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -132,7 +134,24 @@ fun HomeScreen(
             onSave = { b ->
                 vm.setBudget(cat.id, b)
                 budgetCat = null
+            },
+            onDelete = {
+                budgetCat = null
+                pendingDeleteCat = cat
             }
+        )
+    }
+
+    pendingDeleteCat?.let { cat ->
+        val n = vm.expenseCountForCategory(cat.id)
+        ConfirmDeleteDialog(
+            title = "Delete " + cat.name + "?",
+            text = if (n > 0)
+                "Are you sure? The category and its " + n + " recorded spending" + (if (n == 1) "" else "s") + " will be removed."
+            else
+                "Are you sure you want to remove this category?",
+            onDismiss = { pendingDeleteCat = null },
+            onConfirm = { vm.deleteCategory(cat.id) }
         )
     }
 
@@ -140,17 +159,28 @@ fun HomeScreen(
         SavingsGoalDialog(
             pot = pot,
             saved = vm.monthDepositsByPot.value[pot.id] ?: 0.0,
-            recurring = vm.recurring.value.filter { it.kind == "saving" && it.refId == pot.id && it.active },
             onDismiss = { goalPot = null },
-            onSave = { goal, recAmount, recDay ->
+            onSave = { goal ->
                 vm.setGoal(pot.id, goal)
-                vm.recurring.value.filter { it.kind == "saving" && it.refId == pot.id && it.active }
-                    .forEach { vm.deleteRecurring(it.id) }
-                if (recAmount != null && recAmount > 0) {
-                    vm.addRecurring("saving", pot.id, recAmount, recDay, pot.name)
-                }
                 goalPot = null
+            },
+            onDelete = {
+                goalPot = null
+                pendingDeletePot = pot
             }
+        )
+    }
+
+    pendingDeletePot?.let { pot ->
+        val n = vm.depositCountForPot(pot.id)
+        ConfirmDeleteDialog(
+            title = "Delete " + pot.name + "?",
+            text = if (n > 0)
+                "Are you sure? The pot and its " + n + " deposit" + (if (n == 1) "" else "s") + " will be removed."
+            else
+                "Are you sure you want to remove this pot?",
+            onDismiss = { pendingDeletePot = null },
+            onConfirm = { vm.deletePot(pot.id) }
         )
     }
 }
@@ -234,7 +264,13 @@ fun SpendContent(vm: AppViewModel, onEditBudget: (Category) -> Unit) {
 }
 
 @Composable
-fun BudgetDialog(cat: Category, spent: Double, onDismiss: () -> Unit, onSave: (Double?) -> Unit) {
+fun BudgetDialog(
+    cat: Category,
+    spent: Double,
+    onDismiss: () -> Unit,
+    onSave: (Double?) -> Unit,
+    onDelete: () -> Unit
+) {
     var hasBudget by remember { mutableStateOf(cat.budget != null) }
     var budgetText by remember {
         mutableStateOf(
@@ -253,16 +289,8 @@ fun BudgetDialog(cat: Category, spent: Double, onDismiss: () -> Unit, onSave: (D
                     Text("Monthly budget")
                 }
                 if (hasBudget) {
-                    Row {
-                        listOf(50, 100, 200, 300, 500).forEach { v ->
-                            TextButton(onClick = { budgetText = v.toString() }) {
-                                Text(
-                                    "$" + v,
-                                    color = if (budgetText == v.toString()) Accent else Muted
-                                )
-                            }
-                        }
-                    }
+                    QuickAmountChips(selected = budgetText, onSelect = { budgetText = it.toString() })
+                    Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = budgetText,
                         onValueChange = { budgetText = it.filter { ch -> ch.isDigit() }.take(7) },
@@ -278,7 +306,12 @@ fun BudgetDialog(cat: Category, spent: Double, onDismiss: () -> Unit, onSave: (D
                 Text("Save", color = Accent)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDelete) { Text("Delete", color = OverRed) }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        }
     )
 }
 
@@ -333,25 +366,16 @@ fun SavingsContent(vm: AppViewModel, onEditGoal: (Pot) -> Unit) {
 fun SavingsGoalDialog(
     pot: Pot,
     saved: Double,
-    recurring: List<com.bondarthur.budgetapp.data.Recurring>,
     onDismiss: () -> Unit,
-    onSave: (Double?, Double?, Int) -> Unit
+    onSave: (Double?) -> Unit,
+    onDelete: () -> Unit
 ) {
-    val existing = recurring.firstOrNull()
     var hasGoal by remember { mutableStateOf(pot.goal != null) }
     var goalText by remember {
         mutableStateOf(
             (pot.goal ?: 200.0).let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }
         )
     }
-    var hasRec by remember { mutableStateOf(existing != null) }
-    var recAmount by remember {
-        mutableStateOf(
-            existing?.let { if (it.amount % 1.0 == 0.0) it.amount.toLong().toString() else it.amount.toString() } ?: ""
-        )
-    }
-    var recDay by remember { mutableStateOf(existing?.day?.toString() ?: "1") }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(pot.name) },
@@ -364,16 +388,8 @@ fun SavingsGoalDialog(
                     Text("Monthly saving goal")
                 }
                 if (hasGoal) {
-                    Row {
-                        listOf(50, 100, 200, 300, 500).forEach { v ->
-                            TextButton(onClick = { goalText = v.toString() }) {
-                                Text(
-                                    "$" + v,
-                                    color = if (goalText == v.toString()) Accent else Muted
-                                )
-                            }
-                        }
-                    }
+                    QuickAmountChips(selected = goalText, onSelect = { goalText = it.toString() })
+                    Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = goalText,
                         onValueChange = { goalText = it.filter { ch -> ch.isDigit() }.take(7) },
@@ -382,42 +398,19 @@ fun SavingsGoalDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = hasRec, onCheckedChange = { hasRec = it })
-                    Text("Recurring deposit")
-                }
-                if (hasRec) {
-                    OutlinedTextField(
-                        value = recAmount,
-                        onValueChange = { recAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(9) },
-                        label = { Text("Amount ($)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = recDay,
-                        onValueChange = { recDay = it.filter { ch -> ch.isDigit() }.take(2) },
-                        label = { Text("Day of month (1-31)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        "Added automatically, no confirmation needed.",
-                        fontSize = 12.sp, color = Muted
-                    )
-                }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val goal = if (hasGoal) goalText.toDoubleOrNull() else null
-                val rec = if (hasRec) recAmount.toDoubleOrNull() else null
-                val day = (recDay.toIntOrNull() ?: 1).coerceIn(1, 31)
-                onSave(goal, rec, day)
-            }) { Text("Save", color = Accent) }
+            TextButton(onClick = { onSave(if (hasGoal) goalText.toDoubleOrNull() else null) }) {
+                Text("Save", color = Accent)
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDelete) { Text("Delete", color = OverRed) }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        }
     )
 }
 
@@ -454,16 +447,8 @@ fun NewPotDialog(onDismiss: () -> Unit, onCreate: (String, Int, Double?) -> Unit
                     Text("Monthly saving goal")
                 }
                 if (hasGoal) {
-                    Row {
-                        listOf(50, 100, 200, 300, 500).forEach { v ->
-                            TextButton(onClick = { goalText = v.toString() }) {
-                                Text(
-                                    "$" + v,
-                                    color = if (goalText == v.toString()) Accent else Muted
-                                )
-                            }
-                        }
-                    }
+                    QuickAmountChips(selected = goalText, onSelect = { goalText = it.toString() })
+                    Spacer(Modifier.height(10.dp))
                     androidx.compose.material3.OutlinedTextField(
                         value = goalText,
                         onValueChange = { goalText = it.filter { ch -> ch.isDigit() }.take(7) },

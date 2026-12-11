@@ -99,7 +99,10 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         SectionLabel("Recurring")
         val activeRec = recurring.filter { it.active }
         if (activeRec.isEmpty()) {
-            Text("None yet. Create a monthly expense below, or a recurring saving on a pot in the Savings tab.", fontSize = 13.sp, color = Muted)
+            Text(
+                "None yet. Tap \u23f3 Make recurring while adding a spending or a saving, or create a monthly expense below.",
+                fontSize = 13.sp, color = Muted
+            )
         }
         activeRec.forEach { r ->
             val label = when (r.kind) {

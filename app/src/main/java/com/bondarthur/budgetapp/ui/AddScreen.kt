@@ -72,6 +72,8 @@ fun AddScreen(vm: AppViewModel, onDone: () -> Unit) {
     var catId by remember { mutableStateOf<Long?>(null) }
     var note by remember { mutableStateOf("") }
     var when_ by remember { mutableStateOf(LocalDateTime.now()) }
+    var makeRecurring by remember { mutableStateOf(false) }
+    var recDay by remember { mutableStateOf("1") }
     var newCatOpen by remember { mutableStateOf(false) }
     var confirmCat by remember { mutableStateOf<Category?>(null) }
     var confirmSpent by remember { mutableStateOf(0.0) }
@@ -139,6 +141,13 @@ fun AddScreen(vm: AppViewModel, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
 
+            RecurringToggle(
+                on = makeRecurring,
+                day = recDay,
+                onToggle = { makeRecurring = it },
+                onDayChange = { recDay = it }
+            )
+
             Spacer(Modifier.height(14.dp))
 
             if (recent.isNotEmpty()) {
@@ -180,12 +189,18 @@ fun AddScreen(vm: AppViewModel, onDone: () -> Unit) {
                     if (amt > 0.0 && cat != null) {
                         val spentBefore = vm.monthSpentByCat.value[cat.id] ?: 0.0
                         vm.addExpense(cat.id, amt, when_.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), note)
+                        if (makeRecurring) {
+                            val day = (recDay.toIntOrNull() ?: 1).coerceIn(1, 31)
+                            vm.addRecurring("expense", cat.id, amt, day, note)
+                        }
                         confirmCat = cat
                         confirmSpent = spentBefore + amt
                         confirmBudget = cat.budget
                         amount = ""
                         note = ""
                         catId = null
+                        makeRecurring = false
+                        recDay = "1"
                     }
                 },
                 enabled = (amount.toDoubleOrNull() ?: 0.0) > 0.0 && catId != null,
@@ -264,6 +279,37 @@ fun CategoryChip(c: Category, selected: Boolean, big: Boolean, onClick: () -> Un
 }
 
 @Composable
+fun RecurringToggle(
+    on: Boolean,
+    day: String,
+    onToggle: (Boolean) -> Unit,
+    onDayChange: (String) -> Unit
+) {
+    Spacer(Modifier.height(4.dp))
+    TextButton(onClick = { onToggle(!on) }) {
+        Text(
+            if (on) "\u23f3 Recurring \u2014 every month" else "\u23f3 Make recurring",
+            color = if (on) Accent else Muted,
+            fontSize = 14.sp,
+            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal
+        )
+    }
+    if (on) {
+        OutlinedTextField(
+            value = day,
+            onValueChange = { onDayChange(it.filter { ch -> ch.isDigit() }.take(2)) },
+            label = { Text("Day of month (1-31)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            "Saved now, then added automatically on this day each month.",
+            fontSize = 12.sp, color = Muted
+        )
+    }
+}
+
+@Composable
 fun PotChip(p: com.bondarthur.budgetapp.data.Pot, selected: Boolean, big: Boolean, onClick: () -> Unit) {
     Chip(p.name, p.colorIndex, selected, big, onClick)
 }
@@ -279,6 +325,8 @@ fun AddSavingScreen(vm: AppViewModel, onDone: () -> Unit) {
     var potId by remember { mutableStateOf<Long?>(null) }
     var note by remember { mutableStateOf("") }
     var when_ by remember { mutableStateOf(LocalDateTime.now()) }
+    var makeRecurring by remember { mutableStateOf(false) }
+    var recDay by remember { mutableStateOf("1") }
     var newPotOpen by remember { mutableStateOf(false) }
     var confirmPot by remember { mutableStateOf<com.bondarthur.budgetapp.data.Pot?>(null) }
     var confirmSaved by remember { mutableStateOf(0.0) }
@@ -346,6 +394,13 @@ fun AddSavingScreen(vm: AppViewModel, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
 
+            RecurringToggle(
+                on = makeRecurring,
+                day = recDay,
+                onToggle = { makeRecurring = it },
+                onDayChange = { recDay = it }
+            )
+
             Spacer(Modifier.height(14.dp))
 
             if (recent.isNotEmpty()) {
@@ -391,12 +446,18 @@ fun AddSavingScreen(vm: AppViewModel, onDone: () -> Unit) {
                             when_.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                             note
                         )
+                        if (makeRecurring) {
+                            val day = (recDay.toIntOrNull() ?: 1).coerceIn(1, 31)
+                            vm.addRecurring("saving", pot.id, amt, day, pot.name)
+                        }
                         confirmPot = pot
                         confirmSaved = savedBefore + amt
                         confirmGoal = pot.goal
                         amount = ""
                         note = ""
                         potId = null
+                        makeRecurring = false
+                        recDay = "1"
                     }
                 },
                 enabled = (amount.toDoubleOrNull() ?: 0.0) > 0.0 && potId != null,
@@ -496,16 +557,8 @@ fun NewCategoryDialog(onDismiss: () -> Unit, onCreate: (String, Int, Double?) ->
                     Text("Monthly budget")
                 }
                 if (hasBudget) {
-                    Row {
-                        listOf(50, 100, 200, 300, 500).forEach { v ->
-                            TextButton(onClick = { budgetText = v.toString() }) {
-                                Text(
-                                    "$" + v,
-                                    color = if (budgetText == v.toString()) Accent else Muted
-                                )
-                            }
-                        }
-                    }
+                    QuickAmountChips(selected = budgetText, onSelect = { budgetText = it.toString() })
+                    Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = budgetText,
                         onValueChange = { budgetText = it.filter { ch -> ch.isDigit() }.take(7) },
