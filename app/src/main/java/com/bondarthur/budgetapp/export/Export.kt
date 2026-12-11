@@ -13,8 +13,8 @@ import java.time.format.DateTimeFormatter
 object Export {
 
     private val palette = listOf(
-        0xFFE8846B, 0xFF4FB3A9, 0xFFF2B950, 0xFF86B878, 0xFF9A8FD0,
-        0xFF6D9BD1, 0xFFE08FAF, 0xFFC68B59, 0xFF8E9AAF, 0xFFB07AA8
+        0xFFFF6B57, 0xFF00C2A8, 0xFFFFB300, 0xFF7CCB4F, 0xFF9C6BFF,
+        0xFF2979FF, 0xFFFF5C8A, 0xFFFF8A3C, 0xFF00B0FF, 0xFFD44BFB
     )
 
     private val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy")

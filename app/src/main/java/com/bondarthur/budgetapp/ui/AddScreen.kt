@@ -22,14 +22,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,7 +70,6 @@ fun AddScreen(vm: AppViewModel, onDone: () -> Unit) {
     var amount by remember { mutableStateOf("") }
     var catId by remember { mutableStateOf<Long?>(null) }
     var note by remember { mutableStateOf("") }
-    var noteOpen by remember { mutableStateOf(false) }
     var when_ by remember { mutableStateOf(LocalDateTime.now()) }
     var newCatOpen by remember { mutableStateOf(false) }
     var confirmCat by remember { mutableStateOf<Category?>(null) }
@@ -88,8 +91,13 @@ fun AddScreen(vm: AppViewModel, onDone: () -> Unit) {
                 .padding(horizontal = 20.dp)
                 .imePadding()
         ) {
-            Spacer(Modifier.height(28.dp))
-            Text("New spending", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("New spending", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDone) {
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Ink)
+                }
+            }
             Spacer(Modifier.height(8.dp))
 
             Text(
@@ -121,20 +129,14 @@ fun AddScreen(vm: AppViewModel, onDone: () -> Unit) {
                 }) {
                     Text(when_.format(DateTimeFormatter.ofPattern("HH:mm")), color = Ink)
                 }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { noteOpen = !noteOpen }) {
-                    Text(if (noteOpen) "hide note" else "+ note", color = Muted)
-                }
             }
 
-            if (noteOpen) {
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Note (optional)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text("Note (optional)") },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Spacer(Modifier.height(14.dp))
 
@@ -190,7 +192,10 @@ fun AddScreen(vm: AppViewModel, onDone: () -> Unit) {
             ) {
                 Text("Save spending", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
-            Spacer(Modifier.height(24.dp))
+            TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+                Text("Cancel — back to overview", color = Muted)
+            }
+            Spacer(Modifier.height(16.dp))
         }
 
         confirmCat?.let { cat ->
@@ -273,7 +278,7 @@ fun NewCategoryDialog(onDismiss: () -> Unit, onCreate: (String, Int, Double?) ->
     var name by remember { mutableStateOf("") }
     var colorIdx by remember { mutableStateOf(-1) }
     var hasBudget by remember { mutableStateOf(false) }
-    var budget by remember { mutableStateOf(300f) }
+    var budgetText by remember { mutableStateOf("300") }
 
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
@@ -295,18 +300,22 @@ fun NewCategoryDialog(onDismiss: () -> Unit, onCreate: (String, Int, Double?) ->
                     Text("Monthly budget")
                 }
                 if (hasBudget) {
-                    Text(moneyShort(budget.toDouble()), fontWeight = FontWeight.SemiBold)
                     Row {
-                        listOf(50f, 100f, 200f, 300f, 500f).forEach { v ->
-                            TextButton(onClick = { budget = v }) {
-                                Text("$" + v.toInt(), color = if (budget == v) Accent else Muted)
+                        listOf(50, 100, 200, 300, 500).forEach { v ->
+                            TextButton(onClick = { budgetText = v.toString() }) {
+                                Text(
+                                    "$" + v,
+                                    color = if (budgetText == v.toString()) Accent else Muted
+                                )
                             }
                         }
                     }
-                    Slider(
-                        value = budget,
-                        onValueChange = { budget = it },
-                        valueRange = 0f..1000f
+                    OutlinedTextField(
+                        value = budgetText,
+                        onValueChange = { budgetText = it.filter { ch -> ch.isDigit() }.take(7) },
+                        label = { Text("Monthly budget ($)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -315,7 +324,11 @@ fun NewCategoryDialog(onDismiss: () -> Unit, onCreate: (String, Int, Double?) ->
             TextButton(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onCreate(name.trim(), if (colorIdx < 0) 0 else colorIdx, if (hasBudget) budget.toDouble() else null)
+                        onCreate(
+                            name.trim(),
+                            if (colorIdx < 0) 0 else colorIdx,
+                            if (hasBudget) budgetText.toDoubleOrNull() else null
+                        )
                     }
                 },
                 enabled = name.isNotBlank()

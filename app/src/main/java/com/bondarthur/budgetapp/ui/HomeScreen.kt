@@ -20,6 +20,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -28,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -206,7 +207,11 @@ fun SpendContent(vm: AppViewModel, onEditBudget: (Category) -> Unit) {
 @Composable
 fun BudgetDialog(cat: Category, spent: Double, onDismiss: () -> Unit, onSave: (Double?) -> Unit) {
     var hasBudget by remember { mutableStateOf(cat.budget != null) }
-    var value by remember { mutableStateOf((cat.budget ?: 300.0).toFloat()) }
+    var budgetText by remember {
+        mutableStateOf(
+            (cat.budget ?: 300.0).let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }
+        )
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(cat.name) },
@@ -219,20 +224,28 @@ fun BudgetDialog(cat: Category, spent: Double, onDismiss: () -> Unit, onSave: (D
                     Text("Monthly budget")
                 }
                 if (hasBudget) {
-                    Text(moneyShort(value.toDouble()), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                     Row {
-                        listOf(50f, 100f, 200f, 300f, 500f).forEach { v ->
-                            TextButton(onClick = { value = v }) {
-                                Text("$" + v.toInt(), color = if (value == v) Accent else Muted)
+                        listOf(50, 100, 200, 300, 500).forEach { v ->
+                            TextButton(onClick = { budgetText = v.toString() }) {
+                                Text(
+                                    "$" + v,
+                                    color = if (budgetText == v.toString()) Accent else Muted
+                                )
                             }
                         }
                     }
-                    Slider(value = value, onValueChange = { value = it }, valueRange = 0f..1000f)
+                    OutlinedTextField(
+                        value = budgetText,
+                        onValueChange = { budgetText = it.filter { ch -> ch.isDigit() }.take(7) },
+                        label = { Text("Monthly budget ($)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(if (hasBudget) value.toDouble() else null) }) {
+            TextButton(onClick = { onSave(if (hasBudget) budgetText.toDoubleOrNull() else null) }) {
                 Text("Save", color = Accent)
             }
         },

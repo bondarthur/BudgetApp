@@ -7,16 +7,16 @@ import androidx.compose.ui.graphics.Color
 import java.util.Locale
 
 val Palette = listOf(
-    0xFFE8846B, // coral
-    0xFF4FB3A9, // teal
-    0xFFF2B950, // amber
-    0xFF86B878, // sage
-    0xFF9A8FD0, // lavender
-    0xFF6D9BD1, // slate blue
-    0xFFE08FAF, // rose
-    0xFFC68B59, // tan
-    0xFF8E9AAF, // blue gray
-    0xFFB07AA8  // plum
+    0xFFFF6B57, // coral
+    0xFF00C2A8, // teal
+    0xFFFFB300, // amber
+    0xFF7CCB4F, // green
+    0xFF9C6BFF, // violet
+    0xFF2979FF, // blue
+    0xFFFF5C8A, // pink
+    0xFFFF8A3C, // orange
+    0xFF00B0FF, // cyan
+    0xFFD44BFB  // magenta
 ).map { Color(it) }
 
 val Accent = Color(0xFF2FA79B)

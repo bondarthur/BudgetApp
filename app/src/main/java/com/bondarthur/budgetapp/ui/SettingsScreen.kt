@@ -3,6 +3,7 @@ package com.bondarthur.budgetapp.ui
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +25,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +58,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val recurring by vm.recurring.collectAsState()
     val pots by vm.pots.collectAsState()
     var pendingDelete by remember { mutableStateOf<com.bondarthur.budgetapp.data.Recurring?>(null) }
+    var budgetCat by remember { mutableStateOf<com.bondarthur.budgetapp.data.Category?>(null) }
+    var newRecOpen by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -74,25 +76,22 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
 
         SectionLabel("Budgets")
-        Text("Tap a category for fine-tuning; drag the slider to set its monthly budget.", fontSize = 12.sp, color = Muted)
+        Text("Tap a category to set its monthly budget.", fontSize = 12.sp, color = Muted)
         categories.forEach { c ->
-            var local by remember(c.id, c.budget) { mutableStateOf((c.budget ?: 0.0).toFloat()) }
-            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { pendingDelete = null }) {
-                    Box(Modifier.size(12.dp).clip(CircleShape).background(catColor(c.colorIndex)))
-                    Spacer(Modifier.width(10.dp))
-                    Text(c.name, modifier = Modifier.weight(1f), fontSize = 15.sp)
-                    Text(
-                        if (c.budget != null) moneyShort(spent[c.id] ?: 0.0) + " / " + moneyShort(c.budget)
-                        else "no budget",
-                        fontSize = 13.sp, color = Muted
-                    )
-                }
-                Slider(
-                    value = local,
-                    onValueChange = { local = it },
-                    onValueChangeFinished = { vm.setBudget(c.id, if (local < 1f) null else local.toDouble()) },
-                    valueRange = 0f..1000f
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { budgetCat = c }
+                    .padding(vertical = 10.dp)
+            ) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(catColor(c.colorIndex)))
+                Spacer(Modifier.width(10.dp))
+                Text(c.name, modifier = Modifier.weight(1f), fontSize = 15.sp)
+                Text(
+                    if (c.budget != null) moneyShort(spent[c.id] ?: 0.0) + " / " + moneyShort(c.budget)
+                    else "no budget",
+                    fontSize = 13.sp, color = Muted
                 )
             }
         }
@@ -100,7 +99,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         SectionLabel("Recurring")
         val activeRec = recurring.filter { it.active }
         if (activeRec.isEmpty()) {
-            Text("None yet. Set them on a category via spending habits or on a pot in Savings.", fontSize = 13.sp, color = Muted)
+            Text("None yet. Create a monthly expense below, or a recurring saving on a pot in the Savings tab.", fontSize = 13.sp, color = Muted)
         }
         activeRec.forEach { r ->
             val label = when (r.kind) {
@@ -124,6 +123,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Text("remove", fontSize = 12.sp, color = OverRed)
             }
         }
+
+        TextButton(onClick = { newRecOpen = true }) { Text("+ New recurring spending", color = Accent) }
 
         SectionLabel("Data")
         val last = vm.lastExportTs()
@@ -180,4 +181,73 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             onConfirm = { vm.deleteRecurring(r.id) }
         )
     }
+
+    budgetCat?.let { cat ->
+        BudgetDialog(
+            cat = cat,
+            spent = spent[cat.id] ?: 0.0,
+            onDismiss = { budgetCat = null },
+            onSave = { b ->
+                vm.setBudget(cat.id, b)
+                budgetCat = null
+            }
+        )
+    }
+
+    if (newRecOpen) {
+        NewRecurringSpendingDialog(
+            categories = categories,
+            onDismiss = { newRecOpen = false },
+            onCreate = { catId, amount, day ->
+                vm.addRecurring("expense", catId, amount, day, "")
+                newRecOpen = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NewRecurringSpendingDialog(
+    categories: List<com.bondarthur.budgetapp.data.Category>,
+    onDismiss: () -> Unit,
+    onCreate: (Long, Double, Int) -> Unit
+) {
+    var selectedCat by remember { mutableStateOf<Long?>(null) }
+    var amountText by remember { mutableStateOf("") }
+    var dayText by remember { mutableStateOf("1") }
+    val amount = amountText.toDoubleOrNull() ?: 0.0
+    val day = (dayText.toIntOrNull() ?: 0).coerceIn(0, 31)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New recurring spending") },
+        text = {
+            Column {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    categories.forEach { c ->
+                        CategoryChip(c, selected = selectedCat == c.id, big = false) { selectedCat = c.id }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' }.take(9) },
+                    label = { Text("Amount ($)") }
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = dayText,
+                    onValueChange = { dayText = it.filter { ch -> ch.isDigit() }.take(2) },
+                    label = { Text("Day of month (1-31)") }
+                )
+                Text("Added automatically each month, even if the phone was off.", fontSize = 12.sp, color = Muted)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onCreate(selectedCat!!, amount, day); onDismiss() },
+                enabled = selectedCat != null && amount > 0 && day in 1..31
+            ) { Text("Create", color = Accent) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
